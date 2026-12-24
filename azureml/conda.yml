@@ -1,0 +1,12 @@
+name: claims-risk
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - azureml-inference-server-http
+      - lightgbm==4.6.0
+      - numpy==2.1.3
+      - pandas==2.3.3
+      - pyarrow==25.0.1
