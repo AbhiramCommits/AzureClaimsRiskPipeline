@@ -15,3 +15,9 @@ data/
 .ipynb_checkpoints/
 .DS_Store
 .env
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars

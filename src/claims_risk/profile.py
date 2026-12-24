@@ -38,7 +38,7 @@ def main():
     null_rates = {k: v / total_rows for k, v in null_counts.items()}
 
     # Loss amount statistics (mean, median, p90, p99, max, zero-loss share)
-    loss_stats = df.approxQuantile("loss_amount", [0.5, 0.9, 0.99], 0.01)
+    loss_stats = df.approxQuantile("loss_amount", [0.5, 0.9, 0.99], 0.0001)
     loss_summary = df.select(
         F.mean("loss_amount").alias("mean"),
         F.sum(F.when(F.col("loss_amount") == 0, 1).otherwise(0)).alias("zero_count")
