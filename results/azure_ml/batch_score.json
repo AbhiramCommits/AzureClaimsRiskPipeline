@@ -1,0 +1,6 @@
+{
+    "scored_rows": 6000232,
+    "wall_clock_seconds": 7.241044998168945,
+    "throughput_rows_per_sec": 828641.7225023858,
+    "output_path": "lake/claims/scored"
+}

@@ -21,7 +21,7 @@ run "default_is_only_the_lake" {
     error_message = "The lake must be ADLS Gen2 without public access."
   }
   assert {
-    condition     = length(azurerm_databricks_workspace.this) == 0 && length(azurerm_machine_learning_workspace.this) == 0
+    condition     = length(azurerm_machine_learning_workspace.this) == 0
     error_message = "Compute workspaces must be opt-in."
   }
   assert {
@@ -33,11 +33,10 @@ run "default_is_only_the_lake" {
 run "compute_can_be_added" {
   command = plan
   variables {
-    databricks       = true
     machine_learning = true
   }
   assert {
-    condition     = length(azurerm_databricks_workspace.this) == 1 && length(azurerm_machine_learning_workspace.this) == 1
+    condition     = length(azurerm_machine_learning_workspace.this) == 1
     error_message = "Both workspaces should be planned."
   }
 }

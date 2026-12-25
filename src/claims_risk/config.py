@@ -12,6 +12,4 @@ class Settings:
     mlflow_tracking_uri: str = field(default_factory=lambda: os.getenv("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db"))
     azure_storage_account: str = field(default_factory=lambda: os.getenv("AZURE_STORAGE_ACCOUNT", ""))
     azure_container: str = field(default_factory=lambda: os.getenv("AZURE_CONTAINER", "datalake"))
-    azure_workspace: str = field(default_factory=lambda: os.getenv("AZURE_WORKSPACE", ""))
-    azure_subscription: str = field(default_factory=lambda: os.getenv("AZURE_SUBSCRIPTION", ""))
-    azure_resource_group: str = field(default_factory=lambda: os.getenv("AZURE_RESOURCE_GROUP", ""))
+    train_threads: int = field(default_factory=lambda: int(os.getenv("TRAIN_THREADS", "6")))

@@ -6,7 +6,7 @@ from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
 from claims_risk.config import Settings
-from claims_risk.storage import get_lake_client
+from claims_risk.storage import get_lake_client, get_spark
 
 
 def main(spark: SparkSession = None):
@@ -16,13 +16,8 @@ def main(spark: SparkSession = None):
     start_time = time.time()
     created_spark = False
     if spark is None:
-        spark = SparkSession.builder \
-            .appName("AzureClaimsRisk-Features") \
-            .config("spark.driver.memory", "8g") \
-            .config("spark.sql.shuffle.partitions", "64") \
-            .config("spark.sql.adaptive.enabled", "true") \
-            .getOrCreate()
-        created_spark = True
+        spark, created_spark = get_spark("AzureClaimsRisk-Features", {
+            "spark.driver.memory": "8g", "spark.sql.shuffle.partitions": "64", "spark.sql.adaptive.enabled": "true"})
 
     print("Reading raw claims data...")
     df = lake_client.read_parquet("claims/raw/claims")

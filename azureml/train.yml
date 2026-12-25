@@ -1,0 +1,32 @@
+$schema: https://azuremlschemas.azureedge.net/latest/commandJob.schema.json
+display_name: claims-risk-train
+experiment_name: claims-risk
+code: ../src
+# The scripts keep their own MLflow file, so results look the same as in a local run.
+command: >-
+  mkdir -p lake results && ln -s ${{inputs.claims}} lake/claims &&
+  export LAKE_ROOT=lake MLFLOW_TRACKING_URI=sqlite:///mlflow.db TRAIN_THREADS=$(nproc) &&
+  unset MLFLOW_RUN_ID MLFLOW_EXPERIMENT_ID MLFLOW_EXPERIMENT_NAME &&
+  python -m claims_risk.baselines &&
+  python -m claims_risk.train_gbm &&
+  python -m claims_risk.export_model &&
+  python -m claims_risk.evaluate &&
+  python -m claims_risk.batch_score &&
+  cp -r results/. ${{outputs.results}}
+inputs:
+  claims:
+    type: uri_folder
+    path: azureml://datastores/lake/paths/claims
+    mode: download
+outputs:
+  results:
+    type: uri_folder
+    mode: upload
+environment:
+  image: mcr.microsoft.com/azureml/openmpi4.1.0-ubuntu22.04:latest
+  conda_file: job_conda.yml
+identity:
+  type: managed
+compute: azureml:train
+limits:
+  timeout: 5400

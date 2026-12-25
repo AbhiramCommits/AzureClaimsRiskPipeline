@@ -1,0 +1,14 @@
+{
+  "instance_type": "Standard_DS2_v2",
+  "deploy_seconds": 1028,
+  "requests": 100,
+  "rows_per_request": 3,
+  "client_ms_p50": 507,
+  "prediction": {
+    "predicted_severity": 2818.0076386917563,
+    "p50": 0.0,
+    "p90": 7996.124649418669,
+    "p99": 25364.97383092895
+  },
+  "same_as_local_model": true
+}

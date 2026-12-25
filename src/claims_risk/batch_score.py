@@ -17,7 +17,7 @@ def main():
     mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
     with open("results/registry.json") as f:
         registry = json.load(f)
-    run_id = registry["best_run_id"]
+    run_id = registry["all_models"]["lightgbm"]["run_id"]
     model = mlflow.lightgbm.load_model(f"runs:/{run_id}/model")
 
     t0 = time.time()

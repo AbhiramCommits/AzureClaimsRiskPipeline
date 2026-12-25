@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Delete everything scripts/azure_up.sh created, including the data in the lake.
-# Delete Databricks clusters and Azure ML endpoints first: Terraform does not know them.
+# It also deletes what Azure ML added to the group: machines, endpoints and a container registry.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../infra/terraform"
 terraform destroy -var alert_email=unused@example.com -var budget_start=2027-01-01T00:00:00Z "$@"
