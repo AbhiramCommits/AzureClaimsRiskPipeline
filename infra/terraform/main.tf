@@ -13,7 +13,15 @@ terraform {
 }
 
 provider "azurerm" {
-  features {}
+  features {
+    # Azure ML adds a container registry to the group. Destroying the group must take it along.
+    resource_group {
+      prevent_deletion_if_contains_resources = false
+    }
+    machine_learning {
+      purge_soft_deleted_workspace_on_destroy = true
+    }
+  }
 }
 
 data "azurerm_client_config" "current" {}
@@ -79,15 +87,6 @@ resource "azurerm_role_assignment" "lake" {
   principal_id         = data.azurerm_client_config.current.object_id
 }
 
-resource "azurerm_databricks_workspace" "this" {
-  count               = var.databricks ? 1 : 0
-  name                = "dbw-claims-${random_string.suffix.result}"
-  resource_group_name = azurerm_resource_group.this.name
-  location            = azurerm_resource_group.this.location
-  sku                 = "premium"
-  tags                = local.tags
-}
-
 resource "azurerm_application_insights" "ml" {
   count               = var.machine_learning ? 1 : 0
   name                = "appi-claims-${random_string.suffix.result}"
@@ -136,5 +135,10 @@ resource "azurerm_machine_learning_workspace" "this" {
 
   identity {
     type = "SystemAssigned"
+  }
+
+  # Azure ML adds a registry with the first deployment. Without this, the next apply replaces the workspace.
+  lifecycle {
+    ignore_changes = [container_registry_id]
   }
 }

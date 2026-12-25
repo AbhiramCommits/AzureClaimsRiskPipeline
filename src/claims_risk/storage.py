@@ -1,5 +1,9 @@
+import os
 from abc import ABC, abstractmethod
 from pathlib import Path
+
+import pyspark
+from pyspark.sql import SparkSession
 
 from claims_risk.config import Settings
 
@@ -21,6 +25,17 @@ class LakeClient(ABC):
     def exists(self, relpath: str) -> bool:
         pass
 
+    def files(self, relpath: str) -> list[tuple[str, int]]:
+        """Path and size of every file below a folder. Uses Spark's file system, so it works for both lakes."""
+        spark = SparkSession.builder.getOrCreate()
+        path = spark._jvm.org.apache.hadoop.fs.Path(self.abfss_uri(relpath))
+        listing = path.getFileSystem(spark._jsc.hadoopConfiguration()).listFiles(path, True)
+        found = []
+        while listing.hasNext():
+            status = listing.next()
+            found.append((status.getPath().toString(), status.getLen()))
+        return found
+
 
 class LocalLakeClient(LakeClient):
     def __init__(self, root: str = "./data/lake"):
@@ -39,7 +54,6 @@ class LocalLakeClient(LakeClient):
             writer.parquet(path)
 
     def read_parquet(self, relpath: str):
-        from pyspark.sql import SparkSession
         spark = SparkSession.builder.getOrCreate()
         path = self._full_path(relpath)
         return spark.read.parquet(path)
@@ -57,21 +71,8 @@ class AzureLakeClient(LakeClient):
     def __init__(self, account_name: str, container_name: str):
         self.account_name = account_name
         self.container_name = container_name
-        # Azure SDK integration code path (guarded)
-        try:
-            from azure.identity import DefaultAzureCredential
-            from azure.storage.filedatalake import DataLakeServiceClient
-            self.credential = DefaultAzureCredential()
-            self.service_client = DataLakeServiceClient(
-                account_url=f"https://{account_name}.dfs.core.windows.net",
-                credential=self.credential
-            )
-        except Exception:  # noqa: BLE001 - fall back to Spark abfss:// access only
-            self.service_client = None
 
     def write_parquet(self, df, relpath: str, partition_cols: list | None = None, mode: str = "overwrite"):
-        # When using Spark on Azure Databricks/Synapse, writing directly via Spark abfss:// is standard.
-        # If falling back locally or running azure client directly:
         uri = self.abfss_uri(relpath)
         writer = df.write.mode(mode)
         if partition_cols:
@@ -80,7 +81,6 @@ class AzureLakeClient(LakeClient):
             writer.parquet(uri)
 
     def read_parquet(self, relpath: str):
-        from pyspark.sql import SparkSession
         spark = SparkSession.builder.getOrCreate()
         uri = self.abfss_uri(relpath)
         return spark.read.parquet(uri)
@@ -90,14 +90,9 @@ class AzureLakeClient(LakeClient):
         return f"abfss://{self.container_name}@{self.account_name}.dfs.core.windows.net/{path}"
 
     def exists(self, relpath: str) -> bool:
-        if not self.service_client:
-            return False
-        try:
-            filesystem_client = self.service_client.get_file_system_client(self.container_name)
-            directory_client = filesystem_client.get_directory_client(relpath.lstrip("/"))
-            return directory_client.exists()
-        except Exception:  # noqa: BLE001 - treat any SDK/auth error as missing
-            return False
+        spark = SparkSession.builder.getOrCreate()
+        path = spark._jvm.org.apache.hadoop.fs.Path(self.abfss_uri(relpath))
+        return path.getFileSystem(spark._jsc.hadoopConfiguration()).exists(path)
 
 
 def get_lake_client(settings: Settings | None = None) -> LakeClient:
@@ -107,3 +102,27 @@ def get_lake_client(settings: Settings | None = None) -> LakeClient:
         return AzureLakeClient(settings.azure_storage_account, settings.azure_container)
     else:
         return LocalLakeClient(settings.lake_root)
+
+
+def hadoop_version() -> str:
+    """Version of the Hadoop client that ships with this PySpark."""
+    jar = next((Path(pyspark.__file__).parent / "jars").glob("hadoop-client-api-*.jar"))
+    return jar.stem.removeprefix("hadoop-client-api-")
+
+
+def get_spark(app: str, options: dict[str, str]) -> tuple[SparkSession, bool]:
+    """Return a session and whether it is ours to stop. On Databricks the cluster already has one."""
+    active = SparkSession.getActiveSession()
+    if active is not None:
+        return active, False
+    builder = SparkSession.builder.appName(app)
+    account, key = os.getenv("AZURE_STORAGE_ACCOUNT"), os.getenv("AZURE_STORAGE_KEY")
+    if os.getenv("STORAGE_MODE", "local").lower() == "azure" and key:
+        # Outside Azure, Spark needs the abfss:// driver in the version of its own Hadoop, and a key.
+        options = options | {
+            "spark.jars.packages": f"org.apache.hadoop:hadoop-azure:{hadoop_version()}",
+            f"spark.hadoop.fs.azure.account.key.{account}.dfs.core.windows.net": key,
+        }
+    for key, value in options.items():
+        builder = builder.config(key, value)
+    return builder.getOrCreate(), True

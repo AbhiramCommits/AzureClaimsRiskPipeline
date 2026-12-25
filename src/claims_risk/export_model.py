@@ -15,7 +15,7 @@ def export_artifacts(settings, registry_path="results/registry.json", out_dir="r
     MLflow remains the source of truth for tracking and the model registry.
     """
     registry = json.loads(Path(registry_path).read_text())
-    run_id = registry["best_run_id"]
+    run_id = registry["all_models"]["lightgbm"]["run_id"]
     mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
 
     out = Path(out_dir)

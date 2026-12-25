@@ -56,7 +56,7 @@ def main():
 
     baselines = json.loads(Path("results/baselines.json").read_text())
     registry = json.loads(Path("results/registry.json").read_text())
-    run_id = registry["best_run_id"]
+    run_id = registry["all_models"]["lightgbm"]["run_id"]
 
     preds = {}
     gm = float(baselines["global_mean"]["value"])

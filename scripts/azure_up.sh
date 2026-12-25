@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Create the Azure resources. Terraform shows the plan and asks first.
 # Needs an Azure sign-in (az login) and ARM_SUBSCRIPTION_ID.
-# Add -var databricks=true or -var machine_learning=true for those workspaces.
+# Add -var machine_learning=true for the Azure ML workspace.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../infra/terraform"
 : "${ARM_SUBSCRIPTION_ID:?set the Azure subscription id}"

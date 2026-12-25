@@ -30,7 +30,7 @@ jobs:
         pip install -e .
 
     - name: Lint with ruff
-      run: ruff check src/ tests/
+      run: ruff check src/ tests/ azureml/
 
     - name: Run pytest
       run: pytest -q --cov=src/claims_risk

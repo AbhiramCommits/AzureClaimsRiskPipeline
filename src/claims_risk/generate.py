@@ -3,17 +3,16 @@ import json
 import time
 from pathlib import Path
 
-from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
 from claims_risk.config import Settings
-from claims_risk.storage import get_lake_client
+from claims_risk.storage import get_lake_client, get_spark
 
 
-def main():
+def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description="Generate synthetic insurance claims loss data using PySpark")
     parser.add_argument("--rows", type=int, default=None, help="Number of rows to generate")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     settings = Settings()
     n_rows = args.rows if args.rows is not None else settings.n_rows
@@ -21,11 +20,8 @@ def main():
     print(f"Starting synthetic data generation for {n_rows:,} rows...")
     start_time = time.time()
 
-    spark = SparkSession.builder \
-        .appName("AzureClaimsRisk-DataGen") \
-        .config("spark.sql.parquet.compression.codec", "snappy") \
-        .config("spark.driver.memory", "4g") \
-        .getOrCreate()
+    spark, own_spark = get_spark("AzureClaimsRisk-DataGen", {
+        "spark.sql.parquet.compression.codec": "snappy", "spark.driver.memory": "4g"})
 
     # Determine chunking to avoid driver OOM on large counts (e.g. 30M)
     chunk_size = 5_000_000
@@ -64,7 +60,8 @@ def main():
     with open(results_dir / "generation.json", "w") as f:
         json.dump({"rows_requested": n_rows, "generation_wall_clock_seconds": wall_clock}, f, indent=4)
 
-    spark.stop()
+    if own_spark:
+        spark.stop()
 
 def generate_chunk(spark, n_rows, seed, offset=0):
     # We generate base DataFrame using spark range and random sampling transformations

@@ -74,7 +74,7 @@ def main():
             "bagging_freq": 1,
             "seed": settings.seed,
             "verbose": -1,
-            "num_threads": 6,
+            "num_threads": settings.train_threads,
         }
         mlflow.log_params(params)
         model = lgb.train(
@@ -107,7 +107,7 @@ def main():
                 "objective": "quantile", "alpha": q, "metric": "quantile",
                 "learning_rate": 0.05, "num_leaves": 63, "max_depth": 8,
                 "min_data_in_leaf": 200, "seed": settings.seed, "verbose": -1,
-                "num_threads": 6,
+                "num_threads": settings.train_threads,
             }
             qm = lgb.train(
                 q_params, train_data, num_boost_round=300,

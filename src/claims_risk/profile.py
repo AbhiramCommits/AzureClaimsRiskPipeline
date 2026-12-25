@@ -2,11 +2,10 @@ import json
 import time
 from pathlib import Path
 
-from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
 from claims_risk.config import Settings
-from claims_risk.storage import get_lake_client
+from claims_risk.storage import get_lake_client, get_spark
 
 
 def main():
@@ -17,21 +16,16 @@ def main():
     print("Starting data profiling...")
     start_time = time.time()
 
-    spark = SparkSession.builder \
-        .appName("AzureClaimsRisk-Profile") \
-        .getOrCreate()
+    spark, own_spark = get_spark("AzureClaimsRisk-Profile", {})
 
     df = lake_client.read_parquet(target_relpath)
 
     total_rows = df.count()
     
-    # Calculate bytes on disk and partition count
-    full_path = Path(settings.lake_root) / target_relpath.lstrip("/")
-    total_bytes = sum(f.stat().st_size for f in full_path.glob("**/*") if f.is_file())
-    
-    # Partition count (number of parquet files or directories)
-    parquet_files = list(full_path.glob("**/*.parquet")) + list(full_path.glob("**/*.snappy.parquet"))
-    partition_count = len(list(full_path.glob("policy_year=*")))
+    files = lake_client.files(target_relpath)
+    parquet_files = [name for name, _ in files if name.endswith(".parquet")]
+    total_bytes = sum(size for _, size in files)
+    partition_count = len({part for name in parquet_files for part in name.split("/") if part.startswith("policy_year=")})
 
     # Null rates per column
     null_counts = df.select([F.sum(F.col(c).isNull().cast("int")).alias(c) for c in df.columns]).collect()[0].asDict()
@@ -89,7 +83,8 @@ def main():
         json.dump(profile_data, f, indent=4)
 
     print("Data profile successfully written to results/data_profile.json")
-    spark.stop()
+    if own_spark:
+        spark.stop()
 
 def compute_gini(x):
     import numpy as np

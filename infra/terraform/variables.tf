@@ -1,6 +1,6 @@
 variable "location" {
   type    = string
-  default = "eastus2"
+  default = "westus3"
 }
 
 variable "alert_email" {
@@ -16,12 +16,6 @@ variable "budget_usd" {
 variable "budget_start" {
   description = "First day of the current month, for example 2027-01-01T00:00:00Z."
   type        = string
-}
-
-variable "databricks" {
-  description = "Create the Databricks workspace. Clusters started in it cost money."
-  type        = bool
-  default     = false
 }
 
 variable "machine_learning" {

@@ -1,0 +1,30 @@
+$schema: https://azuremlschemas.azureedge.net/latest/commandJob.schema.json
+display_name: claims-risk-spark
+experiment_name: claims-risk
+code: ../src
+# Spark runs on all cores of one machine. Azure ML uploads the files to the lake when the job ends.
+command: >-
+  mkdir -p lake results ${{outputs.claims}} && ln -s ${{outputs.claims}} lake/claims &&
+  export LAKE_ROOT=lake N_ROWS=${{inputs.rows}} &&
+  python -m claims_risk.generate &&
+  python -m claims_risk.profile &&
+  python -m claims_risk.features &&
+  cp -r results/. ${{outputs.results}}
+inputs:
+  rows: 30000000
+outputs:
+  claims:
+    type: uri_folder
+    path: azureml://datastores/lake/paths/claims
+    mode: upload
+  results:
+    type: uri_folder
+    mode: upload
+environment:
+  image: mcr.microsoft.com/azureml/openmpi4.1.0-ubuntu22.04:latest
+  conda_file: job_conda.yml
+identity:
+  type: managed
+compute: azureml:train
+limits:
+  timeout: 5400
